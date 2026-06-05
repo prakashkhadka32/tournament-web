@@ -1,0 +1,59 @@
+<%- include('partials/header') %>
+
+<div class="space-y-12">
+    <div>
+        <h2 class="text-2xl font-extrabold mb-6 tracking-wide text-red-400">Match Orchestration Engine</h2>
+        <form action="/admin/match/create" method="POST" class="bg-gray-900 border border-gray-800 rounded-2xl p-6 grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-xs uppercase font-bold text-gray-400 mb-1">Match Title</label>
+                <input type="text" name="title" placeholder="Pro League Showdown" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500" required>
+            </div>
+            <div>
+                <label class="block text-xs uppercase font-bold text-gray-400 mb-1">Game</label>
+                <input type="text" name="game" placeholder="Valorant / BGMI" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500" required>
+            </div>
+            <div>
+                <label class="block text-xs uppercase font-bold text-gray-400 mb-1">Entry Fee ($)</label>
+                <input type="number" name="entryFee" placeholder="10" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500" required>
+            </div>
+            <div>
+                <label class="block text-xs uppercase font-bold text-gray-400 mb-1">Prize Pool ($)</label>
+                <input type="number" name="prizePool" placeholder="500" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500" required>
+            </div>
+            <div>
+                <label class="block text-xs uppercase font-bold text-gray-400 mb-1">Schedule Date & Time</label>
+                <input type="text" name="dateTime" placeholder="Tonight at 9:00 PM" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-indigo-500" required>
+            </div>
+            <div class="flex items-end">
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 py-2.5 rounded-xl font-bold text-sm transition">Publish Match Lobby</button>
+            </div>
+        </form>
+    </div>
+
+    <div>
+        <h2 class="text-2xl font-extrabold mb-6 tracking-wide text-amber-400">Pending Financial Requests Gateway</h2>
+        <div class="space-y-3">
+            <% if(pendingTransactions.length === 0) { %>
+                <p class="text-gray-500 italic">No incoming settlement actions or queries found.</p>
+            <% } %>
+            <% pendingTransactions.forEach(tx => { %>
+                <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5 flex flex-col sm:flex-row justify-between items-center gap-4">
+                    <div>
+                        <p class="font-bold text-white text-base">User: @<%= tx.userId.username %> (<%= tx.userId.email %>)</p>
+                        <p class="text-sm text-gray-400">Request: <span class="text-indigo-400 font-semibold"><%= tx.type %></span> | Amount: <span class="text-emerald-400 font-semibold">$<%= tx.amount %></span></p>
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <form action="/admin/transaction/<%= tx._id %>/approve" method="POST" class="w-full sm:w-auto">
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-lg text-sm font-bold transition">Approve</button>
+                        </form>
+                        <form action="/admin/transaction/<%= tx._id %>/reject" method="POST" class="w-full sm:w-auto">
+                            <button type="submit" class="w-full bg-red-600 hover:bg-red-500 px-4 py-2 rounded-lg text-sm font-bold transition">Reject</button>
+                        </form>
+                    </div>
+                </div>
+            <% }) %>
+        </div>
+    </div>
+</div>
+
+<%- include('partials/footer') %>

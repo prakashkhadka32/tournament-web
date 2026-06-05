@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tournament Arena</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: #0b0b0e; color: #ffffff; padding-bottom: 80px; }
+        .container { padding: 15px; max-width: 500px; margin: 0 auto; }
+        
+        /* Auth */
+        .auth-box { background: #131317; padding: 25px; border-radius: 12px; border: 1px solid #25252b; margin-top: 40px; }
+        .auth-box h2 { color: #ffaa00; margin-bottom: 15px; text-align: center; }
+        .auth-box input, .auth-box select { width: 100%; padding: 12px; margin-bottom: 12px; background: #1e1e24; border: 1px solid #333; color: #fff; border-radius: 6px; }
+        
+        /* Match Cards */
+        .match-card { background: #131317; border-radius: 12px; padding: 16px; margin-bottom: 15px; border: 1px solid #25252b; border-top: 3px solid #ffaa00; }
+        .match-card h3 { margin-bottom: 8px; }
+        .match-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #1d1d24; padding: 12px; border-radius: 8px; font-size: 12px; color: #ccc; margin-bottom: 12px; }
+        .detail-item { display: flex; align-items: center; gap: 6px; }
+        .detail-item i { color: #ffaa00; }
+        
+        .auth-btn { width: 100%; background: #ffaa00; color: #000; border: none; padding: 12px; font-weight: bold; border-radius: 6px; cursor: pointer; text-transform: uppercase; display: block; text-align: center; text-decoration: none; }
+        .auth-btn:disabled { background: #333; color: #777; cursor: not-allowed; }
+        
+        /* Bottom Navigation Bar fixed */
+        .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: #131317; display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid #25252b; z-index: 999; }
+        .nav-item { color: #777; text-decoration: none; display: flex; flex-direction: column; align-items: center; font-size: 11px; gap: 4px; width: 25%; }
+        .nav-item.active { color: #ffaa00; }
+        .nav-item i { font-size: 18px; }
+        
+        /* Modal Popup Styling Match with earlier screenshot */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center; z-index: 10000; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        .modal-overlay.open { opacity: 1; pointer-events: auto; }
+        .modal-box { background: #191920; border: 1px solid #2d2d35; padding: 22px; border-radius: 12px; width: 92%; max-width: 400px; text-align: center; }
+        .modal-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; }
+        
+        /* Search Teammates Input & Results */
+        .search-results { background: #1e1e24; border: 1px solid #333; max-height: 120px; overflow-y: auto; text-align: left; border-radius: 6px; display: none; margin-bottom: 10px; }
+        .search-user-row { padding: 10px; border-bottom: 1px solid #2d2d35; display: flex; justify-content: space-between; cursor: pointer; font-size: 13px; }
+        .selected-pill-box { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; margin-top: 8px; }
+        .selected-pill { background: #ffaa00; color: #000; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; display: flex; align-items: center; gap: 5px; }
+        
+        /* Custom Inbox/Alert Cards */
+        .invite-box { background: #131317; border: 1px solid #25252b; border-left: 4px solid #ffaa00; padding: 14px; border-radius: 8px; margin-bottom: 12px; }
+        .match-details-drawer { background: #1e1e24; padding: 12px; border-radius: 6px; margin-top: 8px; display: none; text-align: left; font-size: 13px; line-height: 1.6; border: 1px solid #333; }
+        
+        /* Toast style popup alerts */
+        #actionToast { position: fixed; bottom: -100px; left: 50%; transform: translateX(-50%); background: #ffaa00; color: #000; padding: 12px 24px; font-weight: bold; border-radius: 30px; z-index: 10005; transition: bottom 0.4s; font-size: 13px; text-align: center; }
+        #actionToast.show { bottom: 90px; }
+    </style>
+</head>
+<body>
+
+    <div id="actionToast"><span id="toastMsg">Processing...</span></div>
+
+    <div class="modal-overlay" id="joinModal">
+        <div class="modal-box">
+            <h3 style="color:#ffffff; font-size: 18px; margin-bottom:12px;">Confirm Action</h3>
+            <p id="mDesc" style="font-size:14px; color:#aaa; margin-bottom:15px; line-height: 1.5;"></p>
+            
+            <div id="inviteWorkflowSection" style="display:none; text-align:left; border-top:1px solid #25252b; padding-top:12px; margin-bottom: 10px;">
+                <p style="font-size: 12px; color: #ffaa00; margin-bottom: 8px;"><i class="fa-solid fa-users"></i> Form Your Team (Optional):</p>
+                <input type="text" id="playerSearchInput" placeholder="Type username or Player ID..." onkeyup="fetchPlayersFromDb()" style="width: 100%; padding: 10px; background: #1e1e24; border: 1px solid #333; color: #fff; border-radius: 6px; font-size: 13px;">
+                <div class="search-results" id="searchResultsBox"></div>
+                <div class="selected-pill-box" id="selectedPlayersBox"></div>
+            </div>
+
+            <div class="modal-actions" id="modalActionButtons">
+                </div>
+            <button style="background:none; color:#777; border:none; margin-top:12px; cursor:pointer; font-size:13px;" onclick="closeModal()">Cancel</button>
+        </div>
+    </div>
+
+    <% if (page !== 'login' && page !== 'register' && page !== 'admin') { %>
+        <div style="background:#131317; padding:15px; border-bottom:1px solid #25252b; display:flex; justify-content:space-between; align-items:center;">
+            <h1 style="font-size:16px; color:#ffaa00;"><i class="fa-solid fa-gamepad"></i> Arena Hub</h1>
+            <a href="/logout" style="color:#ff3366; text-decoration:none; font-size:13px; font-weight:bold;">Logout</a>
+        </div>
+    <% } %>
+
+    <div class="container">
+
+        <% if (page === 'login') { %>
+            <div class="auth-box">
+                <h2>Login</h2>
+                <% if(error) { %> <p style="color:red; text-align:center; margin-bottom:10px;"><%= error %></p> <% } %>
+                <form action="/login" method="POST">
+                    <input type="email" name="email" placeholder="Email Address" required>
+                    <input type="password" name="password" placeholder="Password" required>
+                    <button type="submit" class="auth-btn">Sign In</button>
+                </form>
+                <p style="text-align:center; margin-top:15px; font-size:13px;">Don't have an account? <a href="/register" style="color:#ffaa00; text-decoration: none;">Register</a></p>
+            </div>
+        <% } %>
+
+        <% if (page === 'register') { %>
+            <div class="auth-box">
+                <h2>Register</h2>
+                <% if(error) { %> <p style="color:red; text-align:center; margin-bottom:10px;"><%= error %></p> <% } %>
+                <form action="/register" method="POST">
+                    <input type="text" name="username" placeholder="Username" required>
+                    <input type="email" name="email" placeholder="Email Address" required>
+                    <input type="password" name="password" placeholder="Password" required>
+                    <select name="role">
+                        <option value="user">Regular Player</option>
+                        <option value="admin">Admin Account</option>
+                    </select>
+                    <button type="submit" class="auth-btn">Create Account</button>
+                </form>
+                <p style="text-align:center; margin-top:15px; font-size:13px;">Already have an account? <a href="/login" style="color:#ffaa00; text-decoration: none;">Login</a></p>
+            </div>
+        <% } %>
+
+        <% if (page === 'home' && user) { %>
+            <div style="background:#131317; padding:12px; border-radius:8px; margin-bottom:15px; border:1px solid #25252b; display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <span style="font-size:14px; font-weight:bold; color: #ccc;">Player: <b style="color: #fff;"><%= user.username %></b></span>
+                    <p style="font-size:11px; color:#ffaa00;">ID: <%= user.userId %></p>
+                </div>
+                <span style="color:#00ff66; font-weight:bold;">रु <%= user.balance %></span>
+            </div>
+
+            <h3 style="margin-bottom:12px; font-size:14px; color:#ffaa00;">Active Tournaments</h3>
+            <% matches.forEach(match => { %>
+                <div class="match-card">
+                    <h3><%= match.title %></h3>
+                    <div class="match-detail-grid">
+                        <div class="detail-item"><i class="fa-solid fa-map"></i> Map: <b><%= match.mapType %></b></div>
+                        <div class="detail-item"><i class="fa-solid fa-users"></i> Type: <b><%= match.gameType %></b></div>
+                        <div class="detail-item"><i class="fa-solid fa-trophy"></i> Prize: <b style="color:#00ff66;">रु <%= match.prize %></b></div>
+                        <div class="detail-item"><i class="fa-solid fa-ticket"></i> Fee: <b style="color:#ff3366;">रु <%= match.fee %></b></div>
+                    </div>
+                    <% if (match.joinedPlayers && match.joinedPlayers.includes(user.username)) { %>
+                        <button class="auth-btn" disabled>Already Joined</button>
+                    <% } else { %>
+                        <button class="auth-btn" onclick="openJoinModal('<%= match.id %>', '<%= match.title %>', '<%= match.fee %>', '<%= match.gameType %>')">Join Match</button>
+                    <% } %>
+                </div>
+            <% }); %>
+        <% } %>
+
+        <% if (page === 'notifications' && user) { %>
+            <h2 style="margin-bottom:15px; font-size:16px; color:#ffaa00;"><i class="fa-solid fa-bell"></i> Alerts / Request Inbox</h2>
+            <% if(!user.notifications || user.notifications.length === 0) { %> <p style="color:#666; text-align: center; margin-top: 20px;">No requests received.</p> <% } %>
+            <% user.notifications.reverse().forEach(n => { %>
+                <% if(n.type === 'team_invite') { %>
+                    <div class="invite-box" id="inv-card-<%= n.id %>">
+                        <p style="font-size:13px; font-weight:bold; color: #fff;"><%= n.text %></p>
+                        
+                        <div class="match-details-drawer" id="drawer-<%= n.id %>">
+                            <p>🎮 <b>Game Mode:</b> <%= n.mode %></p>
+                            <p>🗺️ <b>Map:</b> <%= n.map %></p>
+                            <p>🕒 <b>Time:</b> <%= n.time %></p>
+                            <p>🏆 <b>Prize Pool:</b> रु <%= n.prize %></p>
+                            <p>💰 <b>Match Entry Fee:</b> रु <%= n.fee %></p>
+                        </div>
+
+                        <div style="display:flex; gap:8px; margin-top:10px;">
+                            <button onclick="toggleDetailsDrawer('<%= n.id %>')" class="auth-btn" style="padding:6px 12px; font-size:11px; background:#222; color:#fff; border:1px solid #444; width:auto; text-transform:none;">Show Match Details</button>
+                            <button onclick="handleInviteAction('<%= n.id %>', 'accept')" class="auth-btn" style="padding:6px 12px; font-size:11px; background:#00ff66; color:#000; width:auto; text-transform:none;">Accept</button>
+                            <button onclick="handleInviteAction('<%= n.id %>', 'decline')" class="auth-btn" style="padding:6px 12px; font-size:11px; background:#ff3366; color:#fff; width:auto; text-transform:none;">Decline</button>
+                        </div>
+                    </div>
+                <% } else { %>
+                    <div style="background:#131317; padding:10px; border-radius:6px; margin-bottom:8px; font-size:12px; border-left: 3px solid #ffaa00;"><%= n.text %></div>
+                <% } %>
+            <% }); %>
+        <% } %>
+
+        <% if (page === 'payments' && user) { %>
+            <h2 style="color:#ffaa00; margin-bottom:15px; font-size:16px;"><i class="fa-solid fa-wallet"></i> Wallet Balance</h2>
+            <div style="background:#131317; padding:20px; border-radius:10px; text-align:center; border:1px solid #25252b; margin-bottom: 20px;">
+                <p style="color:#aaa; font-size:14px;">Available Funds</p>
+                <h1 style="color:#00ff66; margin-top:5px;">रु <%= user.balance %></h1>
+            </div>
+            <h3 style="font-size:14px; margin-bottom:10px; color:#ffaa00;">Transaction History</h3>
+            <% if(!user.history || user.history.length === 0) { %> <p style="color:#666;">No history records found.</p> <% } %>
+            <% user.history.reverse().forEach(h => { %>
+                <div style="background:#131317; padding:10px; border-radius:6px; margin-bottom:6px; font-size:12px; border:1px solid #25252b;"><%= h %></div>
+            <% }); %>
+        <% } %>
+
+        <% if (page === 'settings' && user) { %>
+            <h2 style="color:#ffaa00; margin-bottom:15px; font-size:16px;"><i class="fa-solid fa-gear"></i> Account Settings</h2>
+            <div style="background:#131317; padding:15px; border-radius:8px; border:1px solid #25252b;">
+                <p style="font-size:13px; margin-bottom:8px; color:#aaa;">Username: <b style="color:#fff;"><%= user.username %></b></p>
+                <p style="font-size:13px; margin-bottom:8px; color:#aaa;">Email: <b style="color:#fff;"><%= user.email %></b></p>
+                <p style="font-size:13px; color:#aaa;">Account Status: <b style="color:#00ff66;">Active</b></p>
+            </div>
+        <% } %>
+
+    </div>
+
+    <% if (page !== 'login' && page !== 'register' && page !== 'admin') { %>
+        <div class="bottom-nav">
+            <a href="/home" class="nav-item <%= page === 'home'?'active':'' %>"><i class="fa-solid fa-house"></i>Home</a>
+            <a href="/notifications" class="nav-item <%= page === 'notifications'?'active':'' %>"><i class="fa-solid fa-bell"></i>Alerts</a>
+            <a href="/payments" class="nav-item <%= page === 'payments'?'active':'' %>"><i class="fa-solid fa-wallet"></i>Wallet</a>
+            <a href="/settings" class="nav-item <%= page === 'settings'?'active':'' %>"><i class="fa-solid fa-gear"></i>Settings</a>
+        </div>
+    <% } %>
+
+    <script>
+        let selectedMatchId = null;
+        let selectedType = 'Solo';
+        let allowedSlots = 0;
+        let invitationList = [];
+
+        function showToast(msg) {
+            const t = document.getElementById('actionToast');
+            document.getElementById('toastMsg').innerText = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+
+        // अघिल्लो डिजाइन जस्तै रहने पपअप फंक्सन
+        function openJoinModal(id, title, fee, gameType) {
+            selectedMatchId = id;
+            selectedType = gameType;
+            invitationList = [];
+            document.getElementById('selectedPlayersBox').innerHTML = "";
+            document.getElementById('playerSearchInput').value = "";
+
+            document.getElementById('mDesc').innerHTML = `Are you sure you want to join <b>${title}</b>?<br><span style="color:#ff3366; font-size:12px;">रु ${fee} will be deducted from your wallet balance.</span>`;
+            
+            const workflow = document.getElementById('inviteWorkflowSection');
+            const actionBtns = document.getElementById('modalActionButtons');
+
+            if(gameType === 'Duo' || gameType === 'Squad') {
+                allowedSlots = (gameType === 'Duo') ? 1 : 3;
+                workflow.style.display = 'block';
+                actionBtns.innerHTML = `
+                    <button class="auth-btn" onclick="sendTeamInvites()">Yes, Invite & Join Match</button>
+                    <button class="auth-btn" style="background:#222; color:#ccc; margin-top:5px;" onclick="joinDirectRandoms()">Yes, Play with Randoms</button>
+                `;
+            } else {
+                workflow.style.display = 'none';
+                actionBtns.innerHTML = `<button class="auth-btn" onclick="joinDirectRandoms()">Yes, Join Match</button>`;
+            }
+            document.getElementById('joinModal').classList.add('open');
+        }
+
+        function fetchPlayersFromDb() {
+            const q = document.getElementById('playerSearchInput').value;
+            const box = document.getElementById('searchResultsBox');
+            if(q.length < 2) { box.style.display = 'none'; return; }
+
+            fetch(`/api/search-users?q=${encodeURIComponent(q)}`)
+            .then(res => res.json())
+            .then(users => {
+                if(users.length === 0) { box.innerHTML = '<div style="padding:10px; color:#666; font-size:12px;">No player found.</div>'; }
+                else {
+                    box.innerHTML = users.map(u => `
+                        <div class="search-user-row" onclick="selectPlayerForInvite('${u.id}', '${u.username}')">
+                            <span>${u.username} (${u.userId})</span>
+                            <i class="fa-solid fa-plus" style="color:#ffaa00;"></i>
+                        </div>
+                    `).join('');
+                }
+                box.style.display = 'block';
+            });
+        }
+
+        function selectPlayerForInvite(id, username) {
+            document.getElementById('searchResultsBox').style.display = 'none';
+            document.getElementById('playerSearchInput').value = "";
+
+            if(invitationList.some(p => p.id === id)) return showToast("Player already added!");
+            if(invitationList.length >= allowedSlots) return showToast(`Slot full! Max ${allowedSlots} teammates.`);
+
+            invitationList.push({ id, username });
+            renderSelectedPills();
+        }
+
+        function removeSelectedPlayer(id) {
+            invitationList = invitationList.filter(p => p.id !== id);
+            renderSelectedPills();
+        }
+
+        function renderSelectedPills() {
+            document.getElementById('selectedPlayersBox').innerHTML = invitationList.map(p => `
+                <div class="selected-pill">
+                    ${p.username} <i class="fa-solid fa-xmark" style="color:red; margin-left:5px; cursor:pointer;" onclick="removeSelectedPlayer('${p.id}')"></i>
+                </div>
+            `).join('');
+        }
+
+        function sendTeamInvites() {
+            if(invitationList.length === 0) return showToast("Please search & add at least one teammate!");
+            
+            fetch('/api/invite-team', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    matchId: selectedMatchId,
+                    targetUserIds: invitationList.map(p => p.id)
+                })
+            }).then(res => res.json()).then(res => {
+                showToast(res.message);
+                if(res.success) joinDirectRandoms();
+            });
+        }
+
+        function joinDirectRandoms() {
+            closeModal();
+            fetch('/join-match', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ matchId: selectedMatchId })
+            }).then(res => res.json()).then(res => {
+                showToast(res.message);
+                if(res.success) setTimeout(() => location.reload(), 1500);
+            });
+        }
+
+        function toggleDetailsDrawer(id) {
+            const drawer = document.getElementById(`drawer-${id}`);
+            drawer.style.display = (drawer.style.display === 'block') ? 'none' : 'block';
+        }
+
+        function handleInviteAction(notifId, action) {
+            fetch('/api/invitation-action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ notifId, action })
+            }).then(res => res.json()).then(res => {
+                showToast(res.message);
+                document.getElementById(`inv-card-${notifId}`).remove();
+                if(res.success && action === 'accept') {
+                    setTimeout(() => window.location.href = '/home', 1500);
+                }
+            });
+        }
+
+        function closeModal() {
+            document.getElementById('joinModal').classList.remove('open');
+        }
+    </script>
+</body>
+</html>
